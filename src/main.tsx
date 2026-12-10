@@ -2,7 +2,7 @@ import { CalendarDays, Check, Diamond, Ellipsis, HeartHandshake, House, PiggyBan
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { periodAmounts, colors, initialBudget, money, totalPercent, type Budget, type Category } from './budget';
+import { DEFAULT_WEEKS_PER_YEAR, isValidWeeksPerYear, periodAmounts, colors, initialBudget, money, totalPercent, type Budget, type Category } from './budget';
 import { readBudget, saveBudget } from './storage';
 import './style.css';
 
@@ -49,7 +49,8 @@ function App() {
   const incomePeriod = budget.period === 'monthly' ? 'monthly' : 'weekly';
   const amounts = periodAmounts(budget.income, budget.categories, incomePeriod, incomePeriod);
   const viewPeriod = budget.displayPeriod && budget.displayPeriod !== incomePeriod ? budget.displayPeriod : incomePeriod === 'weekly' ? 'monthly' : 'weekly';
-  const secondaryAmounts = periodAmounts(budget.income, budget.categories, viewPeriod, incomePeriod);
+  const weeksPerYear = budget.weeksPerYear ?? DEFAULT_WEEKS_PER_YEAR;
+  const secondaryAmounts = periodAmounts(budget.income, budget.categories, viewPeriod, incomePeriod, weeksPerYear);
   const changeCategories = (categories: Category[]) => setBudget(b => ({ ...b, categories }));
   function move(index: number, direction: number) {
     const items = [...budget.categories];
@@ -82,6 +83,14 @@ function App() {
     {settings && <Modal title="Settings" onClose={() => setSettings(false)}>
       <p>Income frequency</p><div className="period-toggle" role="group" aria-label="Income frequency">{(['weekly', 'monthly'] as const).map(period => <button key={period} aria-pressed={incomePeriod === period} onClick={() => setBudget(b => ({ ...b, period }))}>{period === 'weekly' ? 'Weekly' : 'Monthly'}</button>)}</div>
       <label>Default income (AUD)<input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" value={defaultIncome} onWheel={e => e.currentTarget.blur()} onChange={e => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 0 && n <= 1e9) setBudget(b => ({ ...b, defaultIncome: Math.round(n * 100) / 100 })); }}/></label>
+      <label>Weeks per year<input type="number" inputMode="numeric" min="1" max="53" step="1" defaultValue={weeksPerYear}
+        onChange={e => {
+          const value = e.currentTarget.valueAsNumber;
+          if (isValidWeeksPerYear(value)) setBudget(b => ({ ...b, weeksPerYear: value }));
+        }}
+        onBlur={e => { e.currentTarget.value = String(weeksPerYear); }}
+        onWheel={e => e.currentTarget.blur()}
+      /></label>
       <p>Show beneath {incomePeriod} amounts</p><div className="period-toggle" role="group" aria-label="Additional bucket amounts">{([incomePeriod === 'weekly' ? 'monthly' : 'weekly', 'annual'] as const).map(period => <button key={period} aria-pressed={viewPeriod === period} onClick={() => setBudget(b => ({ ...b, displayPeriod: period }))}>{period[0].toUpperCase() + period.slice(1)}</button>)}</div>
     </Modal>}
   </main></MotionConfig>;

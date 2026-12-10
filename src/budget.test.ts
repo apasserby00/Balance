@@ -4,10 +4,10 @@ import { allocate, periodAmounts, initialBudget, parseBudget, totalPercent } fro
 test('period views project the weekly split with spare change in Savings', () => {
   const c = initialBudget.categories;
   assert.deepEqual(periodAmounts(3078.60,c,'weekly'), allocate(3078.60,c));
-  assert.deepEqual(periodAmounts(3078.60,c,'annual'), [56035.2,40144,31980,12792,7956,6396,4784]);
+  assert.deepEqual(periodAmounts(3078.60,c,'annual'), [51724.8,37056,29520,11808,7344,5904,4416]);
   assert.deepEqual(periodAmounts(3078.60,c,'monthly'), [4669.6,3346,2665,1066,663,533,398]);
   for (const income of [0,0.01,1,3078.6]) for (const period of ['weekly','monthly','annual'] as const) {
-    const expected = Math.round(Math.round(income*100) * (period === 'annual' ? 52 : period === 'monthly' ? 52/12 : 1));
+    const expected = Math.round(Math.round(income*100) * (period === 'annual' ? 48 : period === 'monthly' ? 52/12 : 1));
     assert.equal(Math.round(periodAmounts(income,c,period).reduce((sum,n)=>sum+n,0)*100),expected);
   }
 });
@@ -49,4 +49,11 @@ test('income settings survive storage and reject invalid defaults', () => {
   const b = {...initialBudget, period:'monthly' as const, defaultIncome:4200.50};
   assert.deepEqual(parseBudget(b),b);
   for (const defaultIncome of [-1,Infinity,NaN,1e10]) assert.throws(()=>parseBudget({...b,defaultIncome}));
+});
+
+test('custom annual weeks persist and scale weekly income', () => {
+  const saved = parseBudget({ ...initialBudget, weeksPerYear: 40 });
+  assert.equal(saved.weeksPerYear, 40);
+  const amounts = periodAmounts(100, saved.categories, 'annual', 'weekly', saved.weeksPerYear);
+  assert.equal(amounts.reduce((sum, amount) => sum + amount, 0), 4000);
 });
