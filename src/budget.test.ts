@@ -34,3 +34,19 @@ test('stored display preference survives reload', () => {
 test('unsafe and malformed backups are rejected', () => { for (const invalid of [null,{}, {...initialBudget,version:2},{...initialBudget,income:-1},{...initialBudget,categories:[initialBudget.categories[0],initialBudget.categories[0]]},{...initialBudget,categories:[{...initialBudget.categories[0],color:'url(x)'}]},{...initialBudget,categories:[{...initialBudget.categories[0],percent:Infinity}]}]) assert.throws(() => parseBudget(invalid)); });
 
 
+
+test('monthly income converts to weekly and annual with exact totals', () => {
+  const c = initialBudget.categories;
+  assert.deepEqual(periodAmounts(3078.6,c,'monthly','monthly'), allocate(3078.6,c));
+  for (const period of ['weekly','annual'] as const) {
+    const amounts = periodAmounts(3078.6,c,period,'monthly');
+    const target = Math.round(307860 * (period === 'annual' ? 12 : 3/13));
+    assert.equal(Math.round(amounts.reduce((a,b)=>a+b,0)*100),target);
+    assert.equal(amounts[1],Math.floor(amounts[1]));
+  }
+});
+test('income settings survive storage and reject invalid defaults', () => {
+  const b = {...initialBudget, period:'monthly' as const, defaultIncome:4200.50};
+  assert.deepEqual(parseBudget(b),b);
+  for (const defaultIncome of [-1,Infinity,NaN,1e10]) assert.throws(()=>parseBudget({...b,defaultIncome}));
+});

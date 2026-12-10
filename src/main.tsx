@@ -17,7 +17,7 @@ function App() {
       if (saved) {
         const old = [['essentials',50],['savings',20],['lifestyle',15],['investing',10],['giving',5]];
         const demo = saved.categories.length === old.length && old.every(([id,percent]) => saved.categories.some(c => c.id === id && c.percent === percent));
-        setBudget({ ...saved, period: 'weekly', categories: demo ? initialBudget.categories : saved.categories });
+        setBudget({ ...saved, period: saved.period === 'monthly' ? 'monthly' : 'weekly', defaultIncome: saved.defaultIncome ?? 3078.60, categories: demo ? initialBudget.categories : saved.categories });
       }
       setLoaded(true);
     }).catch(() => { setStorageFailed(true); setLoaded(true); });
@@ -28,9 +28,10 @@ function App() {
     return () => clearTimeout(timer);
   }, [budget, loaded, storageFailed]);
   const total = totalPercent(budget.categories);
-  const amounts = periodAmounts(budget.income, budget.categories, 'weekly');
-  const viewPeriod = budget.displayPeriod ?? 'monthly';
-  const secondaryAmounts = periodAmounts(budget.income, budget.categories, viewPeriod);
+  const incomePeriod = budget.period === 'monthly' ? 'monthly' : 'weekly';
+  const amounts = periodAmounts(budget.income, budget.categories, incomePeriod, incomePeriod);
+  const viewPeriod = budget.displayPeriod && budget.displayPeriod !== incomePeriod ? budget.displayPeriod : incomePeriod === 'weekly' ? 'monthly' : 'weekly';
+  const secondaryAmounts = periodAmounts(budget.income, budget.categories, viewPeriod, incomePeriod);
   const changeCategories = (categories: Category[]) => setBudget(b => ({ ...b, categories }));
   function move(index: number, direction: number) {
     const items = [...budget.categories];
@@ -40,19 +41,24 @@ function App() {
   if (!loaded) return <p className="loading">Loading…</p>;
   return <MotionConfig reducedMotion="user"><main className="budget-app">
     <section className="income-panel" aria-label="Income">
-      <div className="income-heading"><label htmlFor="income">Weekly income <span>AUD</span></label><button className="icon-button" aria-label="Settings" onClick={() => setSettings(true)}>⚙</button></div>
+      <div className="income-heading"><label htmlFor="income">{incomePeriod === 'weekly' ? 'Weekly' : 'Monthly'} income <span>AUD</span></label><div className="income-actions"><button className="icon-button" aria-label="Reset income to default" title={`Reset to ${money(budget.defaultIncome ?? 3078.60)}`} onClick={() => setBudget(b => ({ ...b, income: b.defaultIncome ?? 3078.60 }))}>↺</button><button className="icon-button" aria-label="Settings" onClick={() => setSettings(true)}>⚙</button></div></div>
       <div className="income-input"><span aria-hidden="true">$</span><input id="income" aria-label="Income in Australian dollars" type="number" inputMode="decimal" onWheel={e => e.currentTarget.blur()} min="0" max="1000000000" step="0.01" placeholder="0" value={budget.income || ''} onChange={e => { const income = Number(e.target.value); if (Number.isFinite(income) && income >= 0 && income <= 1e9) setBudget(b => ({ ...b, income: Math.round(income * 100) / 100 })); }}/></div>
     </section>
     {storageFailed && <div className="warning" role="alert">Unable to save on this device. Changes will be lost when you close the app.</div>}
     {total !== 100 && <div className="warning" role="alert">Allocations total {total}%. Adjust to 100%.</div>}
-    <section className="buckets" aria-label="Categories"><AnimatePresence initial={false}>{budget.categories.map((category, index) => <motion.button layout key={category.id} className="bucket" onClick={() => setEditing(category)} aria-label={`Edit ${category.name}, ${category.percent}%, ${money(amounts[index])} weekly, ${money(secondaryAmounts[index])} ${viewPeriod}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+    <section className="buckets" aria-label="Categories"><AnimatePresence initial={false}>{budget.categories.map((category, index) => <motion.button layout key={category.id} className="bucket" onClick={() => setEditing(category)} aria-label={`Edit ${category.name}, ${category.percent}%, ${money(amounts[index])} ${incomePeriod}, ${money(secondaryAmounts[index])} ${viewPeriod}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
       <span className="category-symbol" style={{ color: category.color, background: `${category.color}12` }} aria-hidden="true">{category.symbol}</span>
       <span className="bucket-label"><span>{category.name}</span><span className="percentage">{category.percent}%</span></span>
-      <span className="bucket-values"><strong>{money(amounts[index])}</strong><span className="secondary-amount">{money(secondaryAmounts[index])} <span>{viewPeriod === 'monthly' ? '/ mo' : '/ yr'}</span></span></span><span className="edit-mark" aria-hidden="true">···</span>
+      <span className="bucket-values"><strong>{money(amounts[index])}</strong><span className="secondary-amount">{money(secondaryAmounts[index])} <span>{viewPeriod === 'monthly' ? '/ mo' : viewPeriod === 'weekly' ? '/ wk' : '/ yr'}</span></span></span><span className="edit-mark" aria-hidden="true">···</span>
     </motion.button>)}</AnimatePresence></section>
     <button className="add-category" disabled={budget.categories.length >= 50} onClick={() => setAdding(true)}>＋ Add category</button>
     {(editing || adding) && <CategoryDialog category={editing} onClose={() => { setEditing(null); setAdding(false); }} onSave={category => { changeCategories(editing ? budget.categories.map(c => c.id === category.id ? category : c) : [...budget.categories, category]); setEditing(null); setAdding(false); }} onDelete={editing ? () => { changeCategories(budget.categories.filter(c => c.id !== editing.id)); setEditing(null); } : undefined} onMove={editing ? direction => move(budget.categories.findIndex(c => c.id === editing.id), direction) : undefined} canMoveUp={!!editing && budget.categories[0]?.id !== editing.id} canMoveDown={!!editing && budget.categories.at(-1)?.id !== editing.id}/>} 
-    {settings && <Modal title="Settings" onClose={() => setSettings(false)}><p>Show beneath weekly amounts</p><div className="period-toggle" role="group" aria-label="Additional bucket amounts">{(['monthly', 'annual'] as const).map(period => <button key={period} aria-pressed={viewPeriod === period} onClick={() => setBudget(b => ({ ...b, displayPeriod: period }))}>{period === 'monthly' ? 'Monthly' : 'Annual'}</button>)}</div></Modal>}  </main></MotionConfig>;
+    {settings && <Modal title="Settings" onClose={() => setSettings(false)}>
+      <p>Income frequency</p><div className="period-toggle" role="group" aria-label="Income frequency">{(['weekly', 'monthly'] as const).map(period => <button key={period} aria-pressed={incomePeriod === period} onClick={() => setBudget(b => ({ ...b, period }))}>{period === 'weekly' ? 'Weekly' : 'Monthly'}</button>)}</div>
+      <label>Default income (AUD)<input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" value={budget.defaultIncome ?? 3078.60} onWheel={e => e.currentTarget.blur()} onChange={e => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 0 && n <= 1e9) setBudget(b => ({ ...b, defaultIncome: Math.round(n * 100) / 100 })); }}/></label>
+      <p>Show beneath {incomePeriod} amounts</p><div className="period-toggle" role="group" aria-label="Additional bucket amounts">{([incomePeriod === 'weekly' ? 'monthly' : 'weekly', 'annual'] as const).map(period => <button key={period} aria-pressed={viewPeriod === period} onClick={() => setBudget(b => ({ ...b, displayPeriod: period }))}>{period[0].toUpperCase() + period.slice(1)}</button>)}</div>
+    </Modal>}
+  </main></MotionConfig>;
 }
 function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -64,7 +70,7 @@ function CategoryDialog({ category, onClose, onSave, onDelete, onMove, canMoveUp
   return <Modal title={deleting ? 'Delete this category?' : category ? 'Edit category' : 'Add category'} onClose={onClose}>{deleting ? <><p>Remove {name} from your plan? You can add it again later.</p><div className="dialog-actions"><button className="button secondary" onClick={() => setDeleting(false)}>Keep category</button><button className="button danger" onClick={onDelete}>Delete category</button></div></> : <form onSubmit={e => { e.preventDefault(); if (!name.trim()) return; onSave({ id: category?.id ?? crypto.randomUUID(), name: name.trim(), percent: Number(percent), color, symbol: category?.symbol ?? '◇' }); }}><label>Category name<input autoFocus required maxLength={40} value={name} onChange={e => setName(e.target.value)} placeholder="Category name"/></label><label>Allocation <span className="muted">(%)</span><input required type="number" onWheel={e => e.currentTarget.blur()} min="0" max="100" step="0.01" value={percent} onChange={e => setPercent(e.target.value)}/></label><fieldset><legend>Colour</legend><div className="swatches">{colors.map((c, i) => <button key={c} type="button" aria-label={['Mint','Blue','Lilac','Gold','Teal','Rose','Green'][i]} aria-pressed={color === c} style={{ background: c }} onClick={() => setColor(c)}>{color === c ? '✓' : ''}</button>)}</div></fieldset><div className="reorder-actions">{onMove && <><button type="button" className="button secondary" disabled={!canMoveUp} onClick={() => onMove(-1)}>Move up</button><button type="button" className="button secondary" disabled={!canMoveDown} onClick={() => onMove(1)}>Move down</button></>}</div><div className="dialog-actions">{onDelete && <button type="button" className="text-danger" onClick={() => setDeleting(true)}>Delete</button>}<button type="button" className="button secondary" onClick={onClose}>Cancel</button><button className="button primary" type="submit">{category ? 'Save changes' : 'Add category'}</button></div></form>}</Modal>;
 }
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
-if ('serviceWorker' in navigator && import.meta.env.PROD) window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* Installation can be retried on the next visit. */ }); });
+if ('serviceWorker' in navigator && import.meta.env.PROD) window.addEventListener('load', () => { navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* Installation can be retried on the next visit. */ }); });
 
 
 

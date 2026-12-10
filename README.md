@@ -27,3 +27,5 @@ Buckets round down into Savings. Savings' final cents move into Essentials. Miss
 Weekly amounts remain the primary numbers. Settings selects monthly or annual amounts displayed underneath them. Monthly averages project the weekly split over 52 / 12 weeks; annual amounts use 52 weeks. The same rounding rule applies to each view.
 
 Income, categories and the display preference save to IndexedDB on this device. JSON import/export is not available. Clearing site data removes the budget. Simultaneous edits in multiple tabs use the last saved state.
+
+Settings selects weekly (default) or monthly income, and a default income of $3,078.60 AUD. Changing frequency reinterprets the entered number without converting it. Reset beside Settings restores the saved default without changing categories or frequency. Secondary periods use 52 weeks or 12 months per year.
