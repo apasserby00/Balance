@@ -27,6 +27,7 @@ function App() {
     const timer = setTimeout(() => { saveBudget(budget).catch(() => setStorageFailed(true)); }, 180);
     return () => clearTimeout(timer);
   }, [budget, loaded, storageFailed]);
+  const defaultIncome = budget.defaultIncome ?? initialBudget.income;
   const total = totalPercent(budget.categories);
   const incomePeriod = budget.period === 'monthly' ? 'monthly' : 'weekly';
   const amounts = periodAmounts(budget.income, budget.categories, incomePeriod, incomePeriod);
@@ -41,7 +42,15 @@ function App() {
   if (!loaded) return <p className="loading">Loading…</p>;
   return <MotionConfig reducedMotion="user"><main className="budget-app">
     <section className="income-panel" aria-label="Income">
-      <div className="income-heading"><label htmlFor="income">{incomePeriod === 'weekly' ? 'Weekly' : 'Monthly'} income <span>AUD</span></label><div className="income-actions"><button className="icon-button" aria-label="Reset income to default" title={`Reset to ${money(budget.defaultIncome ?? 3078.60)}`} onClick={() => setBudget(b => ({ ...b, income: b.defaultIncome ?? 3078.60 }))}>↺</button><button className="icon-button" aria-label="Settings" onClick={() => setSettings(true)}>⚙</button></div></div>
+      <div className="income-heading">
+        <label htmlFor="income">{incomePeriod === 'weekly' ? 'Weekly' : 'Monthly'} income <span>AUD</span></label>
+        <div className="income-actions">
+          {budget.income !== defaultIncome && (
+            <button className="icon-button" aria-label="Reset income to default" title={`Reset to ${money(defaultIncome)}`} onClick={() => setBudget(b => ({ ...b, income: defaultIncome }))}>↺</button>
+          )}
+          <button className="icon-button" aria-label="Settings" onClick={() => setSettings(true)}>⚙</button>
+        </div>
+      </div>
       <div className="income-input"><span aria-hidden="true">$</span><input id="income" aria-label="Income in Australian dollars" type="number" inputMode="decimal" onWheel={e => e.currentTarget.blur()} min="0" max="1000000000" step="0.01" placeholder="0" value={budget.income || ''} onChange={e => { const income = Number(e.target.value); if (Number.isFinite(income) && income >= 0 && income <= 1e9) setBudget(b => ({ ...b, income: Math.round(income * 100) / 100 })); }}/></div>
     </section>
     {storageFailed && <div className="warning" role="alert">Unable to save on this device. Changes will be lost when you close the app.</div>}
@@ -55,7 +64,7 @@ function App() {
     {(editing || adding) && <CategoryDialog category={editing} onClose={() => { setEditing(null); setAdding(false); }} onSave={category => { changeCategories(editing ? budget.categories.map(c => c.id === category.id ? category : c) : [...budget.categories, category]); setEditing(null); setAdding(false); }} onDelete={editing ? () => { changeCategories(budget.categories.filter(c => c.id !== editing.id)); setEditing(null); } : undefined} onMove={editing ? direction => move(budget.categories.findIndex(c => c.id === editing.id), direction) : undefined} canMoveUp={!!editing && budget.categories[0]?.id !== editing.id} canMoveDown={!!editing && budget.categories.at(-1)?.id !== editing.id}/>} 
     {settings && <Modal title="Settings" onClose={() => setSettings(false)}>
       <p>Income frequency</p><div className="period-toggle" role="group" aria-label="Income frequency">{(['weekly', 'monthly'] as const).map(period => <button key={period} aria-pressed={incomePeriod === period} onClick={() => setBudget(b => ({ ...b, period }))}>{period === 'weekly' ? 'Weekly' : 'Monthly'}</button>)}</div>
-      <label>Default income (AUD)<input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" value={budget.defaultIncome ?? 3078.60} onWheel={e => e.currentTarget.blur()} onChange={e => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 0 && n <= 1e9) setBudget(b => ({ ...b, defaultIncome: Math.round(n * 100) / 100 })); }}/></label>
+      <label>Default income (AUD)<input type="number" inputMode="decimal" min="0" max="1000000000" step="0.01" value={defaultIncome} onWheel={e => e.currentTarget.blur()} onChange={e => { const n = Number(e.target.value); if (Number.isFinite(n) && n >= 0 && n <= 1e9) setBudget(b => ({ ...b, defaultIncome: Math.round(n * 100) / 100 })); }}/></label>
       <p>Show beneath {incomePeriod} amounts</p><div className="period-toggle" role="group" aria-label="Additional bucket amounts">{([incomePeriod === 'weekly' ? 'monthly' : 'weekly', 'annual'] as const).map(period => <button key={period} aria-pressed={viewPeriod === period} onClick={() => setBudget(b => ({ ...b, displayPeriod: period }))}>{period[0].toUpperCase() + period.slice(1)}</button>)}</div>
     </Modal>}
   </main></MotionConfig>;
